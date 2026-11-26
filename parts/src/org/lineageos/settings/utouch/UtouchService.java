@@ -61,6 +61,15 @@ public class UtouchService extends Service
     }
 
     @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        /*
+         * onCreate() already registered every gesture the preferences ask for, so a service
+         * brought back after the process was killed needs nothing more than to stay around.
+         */
+        return START_STICKY;
+    }
+
+    @Override
     public IBinder onBind(Intent intent) {
         return null;
     }
