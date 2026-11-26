@@ -19,4 +19,15 @@
         <!-- Smart wake strings-->
     <string name="smart_wake_gesture_title">Smart Wake</string>
     <string name="smart_wake_gesture_summary">Pulse notifications on slight motion of device and wake screen when picked up</string>
+
+    <!-- 4D U-Touch strings -->
+    <string name="utouch_title">4D U-Touch</string>
+    <string name="utouch_summary">Lenovo motion gestures</string>
+    <string name="utouch_enable_title">Use 4D U-Touch</string>
+    <string name="utouch_chop_title">Chop twice for flashlight</string>
+    <string name="utouch_chop_summary">Turn the flashlight on or off with a chopping motion</string>
+    <string name="utouch_twist_title">Twist for camera</string>
+    <string name="utouch_twist_summary">Twist your wrist to open the camera</string>
+    <string name="utouch_flip_title">Flip to silence</string>
+    <string name="utouch_flip_summary">Silence an incoming call by placing the phone face down</string>
 </resources>
