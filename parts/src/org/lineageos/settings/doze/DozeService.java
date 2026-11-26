@@ -23,6 +23,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.IBinder;
+import android.os.PowerManager;
 import android.util.Log;
 
 public class DozeService extends Service {
@@ -44,6 +45,16 @@ public class DozeService extends Service {
         screenStateFilter.addAction(Intent.ACTION_SCREEN_ON);
         screenStateFilter.addAction(Intent.ACTION_SCREEN_OFF);
         registerReceiver(mScreenStateReceiver, screenStateFilter);
+
+        /*
+         * A sticky restart happens without an ACTION_SCREEN_OFF, so when the process is killed
+         * while the display is already off the sensors would stay disabled until the screen
+         * cycles. Enable what the preferences ask for if we come back in that state.
+         */
+        PowerManager powerManager = getSystemService(PowerManager.class);
+        if (powerManager != null && !powerManager.isInteractive()) {
+            onDisplayOff();
+        }
     }
 
     @Override
