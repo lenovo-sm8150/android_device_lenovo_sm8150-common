@@ -38,7 +38,6 @@ class TwistForCamera implements SensorEventListener {
 
     private final Context mContext;
     private final SensorHelper mSensorHelper;
-    private final Sensor mTwistSensor;
     private final ProximityGuard mProximityGuard;
 
     private long mLastTriggerTime;
@@ -47,7 +46,6 @@ class TwistForCamera implements SensorEventListener {
     TwistForCamera(Context context, SensorHelper sensorHelper, ProximityGuard proximityGuard) {
         mContext = context;
         mSensorHelper = sensorHelper;
-        mTwistSensor = sensorHelper.getSensor(SENSOR_TYPE);
         mProximityGuard = proximityGuard;
     }
 
@@ -59,7 +57,7 @@ class TwistForCamera implements SensorEventListener {
         mLastTriggerTime = 0;
 
         if (enabled) {
-            mSensorHelper.registerListener(mTwistSensor, this);
+            mSensorHelper.registerListener(mSensorHelper.getSensor(SENSOR_TYPE), this);
         } else {
             mSensorHelper.unregisterListener(this);
         }

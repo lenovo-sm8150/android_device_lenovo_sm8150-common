@@ -39,7 +39,6 @@ class ChopChopTorch implements SensorEventListener {
 
     private final SensorHelper mSensorHelper;
     private final CameraManager mCameraManager;
-    private final Sensor mChopChopSensor;
     private final ProximityGuard mProximityGuard;
     private final CameraManager.TorchCallback mTorchCallback = new CameraManager.TorchCallback() {
         @Override
@@ -65,26 +64,7 @@ class ChopChopTorch implements SensorEventListener {
     ChopChopTorch(Context context, SensorHelper sensorHelper, ProximityGuard proximityGuard) {
         mSensorHelper = sensorHelper;
         mCameraManager = context.getSystemService(CameraManager.class);
-        mChopChopSensor = sensorHelper.getSensor(SENSOR_TYPE);
         mProximityGuard = proximityGuard;
-
-        if (mCameraManager == null) {
-            return;
-        }
-
-        try {
-            for (String cameraId : mCameraManager.getCameraIdList()) {
-                CameraCharacteristics characteristics =
-                        mCameraManager.getCameraCharacteristics(cameraId);
-                Integer facing = characteristics.get(CameraCharacteristics.LENS_FACING);
-                if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
-                    mRearCameraId = cameraId;
-                    break;
-                }
-            }
-        } catch (CameraAccessException e) {
-            Log.w(TAG, "Failed to find the rear camera", e);
-        }
     }
 
     void updateState(boolean enabled) {
@@ -99,12 +79,21 @@ class ChopChopTorch implements SensorEventListener {
             if (mCameraManager != null) {
                 mCameraManager.unregisterTorchCallback(mTorchCallback);
             }
-        } else if (mCameraManager == null || mRearCameraId == null) {
-            Log.w(TAG, "No rear camera available, not enabling chop chop");
-        } else {
-            mSensorHelper.registerListener(mChopChopSensor, this);
-            mCameraManager.registerTorchCallback(mTorchCallback, null);
+            return;
         }
+
+        if (mRearCameraId == null) {
+            mRearCameraId = findRearCameraId();
+        }
+        if (mRearCameraId == null) {
+            Log.w(TAG, "No rear camera available, not enabling chop chop");
+            /* Nothing was registered, so retry the lookup on the next state change. */
+            mEnabled = false;
+            return;
+        }
+
+        mSensorHelper.registerListener(mSensorHelper.getSensor(SENSOR_TYPE), this);
+        mCameraManager.registerTorchCallback(mTorchCallback, null);
     }
 
     @Override
@@ -126,6 +115,30 @@ class ChopChopTorch implements SensorEventListener {
 
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
+    }
+
+    /*
+     * The camera provider can still be coming up when the service is created at boot, so the rear
+     * camera is looked up when the gesture is enabled instead of once in the constructor.
+     */
+    private String findRearCameraId() {
+        if (mCameraManager == null) {
+            return null;
+        }
+
+        try {
+            for (String cameraId : mCameraManager.getCameraIdList()) {
+                final CameraCharacteristics characteristics =
+                        mCameraManager.getCameraCharacteristics(cameraId);
+                final Integer facing = characteristics.get(CameraCharacteristics.LENS_FACING);
+                if (facing != null && facing == CameraCharacteristics.LENS_FACING_BACK) {
+                    return cameraId;
+                }
+            }
+        } catch (CameraAccessException e) {
+            Log.w(TAG, "Failed to find the rear camera", e);
+        }
+        return null;
     }
 
     private void toggleTorch() {

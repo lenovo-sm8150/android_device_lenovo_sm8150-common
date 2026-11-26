@@ -28,14 +28,12 @@ import android.hardware.SensorEventListener;
 class ProximityGuard implements SensorEventListener {
 
     private final SensorHelper mSensorHelper;
-    private final Sensor mProximitySensor;
 
     private boolean mCovered;
     private boolean mEnabled;
 
     ProximityGuard(SensorHelper sensorHelper) {
         mSensorHelper = sensorHelper;
-        mProximitySensor = sensorHelper.getSensor(Sensor.TYPE_PROXIMITY);
     }
 
     void updateState(boolean enabled) {
@@ -44,8 +42,8 @@ class ProximityGuard implements SensorEventListener {
         }
         mEnabled = enabled;
 
-        if (enabled && mProximitySensor != null) {
-            mSensorHelper.registerListener(mProximitySensor, this);
+        if (enabled) {
+            mSensorHelper.registerListener(mSensorHelper.getSensor(Sensor.TYPE_PROXIMITY), this);
             return;
         }
         mSensorHelper.unregisterListener(this);

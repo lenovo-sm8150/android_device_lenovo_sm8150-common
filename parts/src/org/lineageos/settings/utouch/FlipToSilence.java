@@ -44,7 +44,6 @@ class FlipToSilence extends TelephonyCallback
     private final SensorHelper mSensorHelper;
     private final AudioManager mAudioManager;
     private final TelephonyManager mTelephonyManager;
-    private final Sensor mAccelerometer;
     private final Executor mExecutor;
 
     private boolean mRinging;
@@ -57,7 +56,6 @@ class FlipToSilence extends TelephonyCallback
         mSensorHelper = sensorHelper;
         mAudioManager = context.getSystemService(AudioManager.class);
         mTelephonyManager = context.getSystemService(TelephonyManager.class);
-        mAccelerometer = sensorHelper.getSensor(Sensor.TYPE_ACCELEROMETER);
         mExecutor = context.getMainExecutor();
     }
 
@@ -86,7 +84,8 @@ class FlipToSilence extends TelephonyCallback
             if (!mRinging) {
                 mRinging = true;
                 mFaceDownSince = 0;
-                mSensorHelper.registerListener(mAccelerometer, this);
+                mSensorHelper.registerListener(
+                        mSensorHelper.getSensor(Sensor.TYPE_ACCELEROMETER), this);
             }
         } else if (mRinging) {
             endRinging();
@@ -137,7 +136,7 @@ class FlipToSilence extends TelephonyCallback
             return;
         }
 
-        /* Leave alone a mode the user picked during the call. */
+        /* Only undo our own silence: a mode the user changed during the call is left alone. */
         if (mAudioManager.getRingerMode() == AudioManager.RINGER_MODE_SILENT) {
             setRingerMode(mSavedRingerMode);
         }
