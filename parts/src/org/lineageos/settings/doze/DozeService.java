@@ -51,8 +51,7 @@ public class DozeService extends Service {
          * while the display is already off the sensors would stay disabled until the screen
          * cycles. Enable what the preferences ask for if we come back in that state.
          */
-        PowerManager powerManager = getSystemService(PowerManager.class);
-        if (powerManager != null && !powerManager.isInteractive()) {
+        if (!getSystemService(PowerManager.class).isInteractive()) {
             onDisplayOff();
         }
     }
