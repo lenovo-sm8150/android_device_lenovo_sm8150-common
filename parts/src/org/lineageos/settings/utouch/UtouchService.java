@@ -20,11 +20,14 @@ import android.app.Service;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.IBinder;
+import android.util.Log;
 
 import androidx.preference.PreferenceManager;
 
 public class UtouchService extends Service
         implements SharedPreferences.OnSharedPreferenceChangeListener {
+
+    private static final String TAG = "UtouchService";
 
     private SharedPreferences mSharedPreferences;
 
@@ -66,6 +69,7 @@ public class UtouchService extends Service
          * onCreate() already registered every gesture the preferences ask for, so a service
          * brought back after the process was killed needs nothing more than to stay around.
          */
+        Log.i(TAG, "Started, gestures were registered by onCreate()");
         return START_STICKY;
     }
 

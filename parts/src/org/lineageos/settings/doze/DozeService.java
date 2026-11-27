@@ -52,6 +52,7 @@ public class DozeService extends Service {
          * cycles. Enable what the preferences ask for if we come back in that state.
          */
         if (!getSystemService(PowerManager.class).isInteractive()) {
+            Log.i(TAG, "Created with the display off, enabling gestures");
             onDisplayOff();
         }
     }
