@@ -19,6 +19,7 @@ package org.lineageos.settings.utouch;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
+import android.os.SystemProperties;
 
 /**
  * Tracks whether the proximity sensor is covered, so a gesture can be ignored while the phone sits
@@ -26,6 +27,14 @@ import android.hardware.SensorEventListener;
  * state is already known when a gesture fires instead of only being sampled on demand.
  */
 class ProximityGuard implements SensorEventListener {
+
+    /*
+     * On a device whose proximity sensor sits behind a sliding screen, the sensor is covered for
+     * as long as the slider is closed and reports "near" continuously. The readings then say
+     * nothing about pockets, so they must not block the gestures; the slider handler publishes
+     * the state. Devices without a slider never set the property and keep the old behaviour.
+     */
+    private static final String PROP_SLIDER_CLOSED = "persist.sys.slider_closed";
 
     private final SensorHelper mSensorHelper;
 
@@ -57,7 +66,11 @@ class ProximityGuard implements SensorEventListener {
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        mCovered = event.values[0] < event.sensor.getMaximumRange();
+        mCovered = !isSliderClosed() && event.values[0] < event.sensor.getMaximumRange();
+    }
+
+    private static boolean isSliderClosed() {
+        return "1".equals(SystemProperties.get(PROP_SLIDER_CLOSED, "0"));
     }
 
     @Override
