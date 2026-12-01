@@ -23,8 +23,8 @@ import android.os.SystemProperties;
 
 /**
  * Tracks whether the proximity sensor is covered, so a gesture can be ignored while the phone sits
- * in a pocket or bag. It stays registered for as long as either guarded gesture is enabled, so the
- * state is already known when a gesture fires instead of only being sampled on demand.
+ * in a pocket or bag. It stays registered for as long as either guarded gesture is enabled, so a
+ * gesture never has to wait for a fresh reading.
  */
 class ProximityGuard implements SensorEventListener {
 
@@ -38,8 +38,9 @@ class ProximityGuard implements SensorEventListener {
 
     private final SensorHelper mSensorHelper;
 
-    private boolean mCovered;
     private boolean mEnabled;
+    /* The last reading only; the slider state is read when a gesture fires. */
+    private boolean mNear;
 
     ProximityGuard(SensorHelper sensorHelper) {
         mSensorHelper = sensorHelper;
@@ -57,16 +58,17 @@ class ProximityGuard implements SensorEventListener {
         }
         mSensorHelper.unregisterListener(this);
         /* Nothing is listening, so the last reading would go stale: start over next time. */
-        mCovered = false;
+        mNear = false;
     }
 
+    /* Evaluate both inputs here: either can change without the other producing an event. */
     boolean isCovered() {
-        return mCovered;
+        return !isSliderClosed() && mNear;
     }
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        mCovered = !isSliderClosed() && event.values[0] < event.sensor.getMaximumRange();
+        mNear = event.values[0] < event.sensor.getMaximumRange();
     }
 
     private static boolean isSliderClosed() {
