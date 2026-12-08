@@ -57,6 +57,7 @@ class ChopChopTorch implements SensorEventListener {
     };
 
     private String mRearCameraId;
+    private boolean mTorchCallbackRegistered;
     private boolean mTorchEnabled;
     private long mLastTriggerTime;
     private boolean mEnabled;
@@ -76,24 +77,20 @@ class ChopChopTorch implements SensorEventListener {
 
         if (!enabled) {
             mSensorHelper.unregisterListener(this);
-            if (mCameraManager != null) {
+            if (mTorchCallbackRegistered) {
                 mCameraManager.unregisterTorchCallback(mTorchCallback);
+                mTorchCallbackRegistered = false;
             }
             return;
         }
 
-        if (mRearCameraId == null) {
-            mRearCameraId = findRearCameraId();
-        }
-        if (mRearCameraId == null) {
-            Log.w(TAG, "No rear camera available, not enabling chop chop");
-            /* Nothing was registered, so retry the lookup on the next state change. */
-            mEnabled = false;
-            return;
-        }
-
+        /*
+         * The sensor is registered even when the camera cannot be enumerated yet: a provider
+         * that is still coming up must not disable the gesture, and the lookup is retried for
+         * every chop until it succeeds.
+         */
         mSensorHelper.registerListener(mSensorHelper.getSensor(SENSOR_TYPE), this);
-        mCameraManager.registerTorchCallback(mTorchCallback, null);
+        ensureRearCamera();
     }
 
     @Override
@@ -119,7 +116,8 @@ class ChopChopTorch implements SensorEventListener {
 
     /*
      * The camera provider can still be coming up when the service is created at boot, so the rear
-     * camera is looked up when the gesture is enabled instead of once in the constructor.
+     * camera is looked up when the gesture is enabled instead of once in the constructor, and
+     * again on a chop for as long as the lookup fails.
      */
     private String findRearCameraId() {
         if (mCameraManager == null) {
@@ -141,14 +139,40 @@ class ChopChopTorch implements SensorEventListener {
         return null;
     }
 
+    /* Resolves the rear camera id on demand, so a gesture fired before the provider is up works. */
+    private boolean ensureRearCamera() {
+        if (mRearCameraId == null) {
+            mRearCameraId = findRearCameraId();
+        }
+        if (mRearCameraId == null) {
+            Log.w(TAG, "No rear camera available");
+            return false;
+        }
+        if (!mTorchCallbackRegistered) {
+            mCameraManager.registerTorchCallback(mTorchCallback, null);
+            mTorchCallbackRegistered = true;
+        }
+        return true;
+    }
+
     private void toggleTorch() {
         Log.d(TAG, "Chop chop detected");
         mSensorHelper.vibrate();
 
+        if (!ensureRearCamera()) {
+            return;
+        }
+
+        final boolean enable = !mTorchEnabled;
         try {
-            mCameraManager.setTorchMode(mRearCameraId, !mTorchEnabled);
-            mTorchEnabled = !mTorchEnabled;
+            mCameraManager.setTorchMode(mRearCameraId, enable);
+            mTorchEnabled = enable;
         } catch (CameraAccessException e) {
+            if (e.getReason() == CameraAccessException.CAMERA_IN_USE) {
+                /* Another client owns the camera, so the torch stays unclaimed until it lets go. */
+                Log.d(TAG, "Camera in use, ignoring chop chop");
+                return;
+            }
             Log.w(TAG, "Failed to toggle the flashlight", e);
         }
     }
