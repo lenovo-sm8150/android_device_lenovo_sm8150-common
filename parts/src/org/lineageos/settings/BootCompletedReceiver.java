@@ -23,6 +23,7 @@ import android.content.Intent;
 import android.util.Log;
 
 import org.lineageos.settings.doze.DozeUtils;
+import org.lineageos.settings.utouch.FlipToSilence;
 import org.lineageos.settings.utouch.UtouchPrefs;
 
 public class BootCompletedReceiver extends BroadcastReceiver {
@@ -34,6 +35,11 @@ public class BootCompletedReceiver extends BroadcastReceiver {
     public void onReceive(final Context context, Intent intent) {
         if (DEBUG) Log.d(TAG, "Received boot completed intent");
         DozeUtils.checkDozeService(context);
+        /*
+         * The service is only started when U-Touch is on, but a ringer silenced by an earlier
+         * call has to be restored either way.
+         */
+        FlipToSilence.restorePersistedRinger(context);
         UtouchPrefs.updateServiceState(context, UtouchPrefs.isEnabled(context));
     }
 }
