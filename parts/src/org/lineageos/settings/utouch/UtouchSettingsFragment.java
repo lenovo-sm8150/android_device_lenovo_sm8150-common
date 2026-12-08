@@ -16,6 +16,7 @@
 
 package org.lineageos.settings.utouch;
 
+import android.content.Context;
 import android.os.Bundle;
 
 import androidx.preference.PreferenceFragment;
@@ -33,13 +34,22 @@ public class UtouchSettingsFragment extends PreferenceFragment {
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         addPreferencesFromResource(R.xml.utouch_settings);
 
-        /* Every preference persists itself, the service reacts to the changes. */
-        final boolean enabled = UtouchPrefs.isEnabled(getActivity());
+        /*
+         * Every preference persists itself, the service reacts to the changes. This is the
+         * platform-fragment PreferenceFragment, so the context comes from getContext() and can
+         * be null while the fragment is detached.
+         */
+        final Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        final boolean enabled = UtouchPrefs.isEnabled(context);
         final MainSwitchPreference switchBar = findPreference(UtouchPrefs.KEY_ENABLED);
         switchBar.setChecked(enabled);
         switchBar.setOnPreferenceChangeListener((preference, newValue) -> {
-            setGesturesEnabled((Boolean) newValue);
-            UtouchPrefs.updateServiceState(getActivity());
+            final boolean value = (Boolean) newValue;
+            setGesturesEnabled(value);
+            UtouchPrefs.updateServiceState(context, value);
             return true;
         });
 

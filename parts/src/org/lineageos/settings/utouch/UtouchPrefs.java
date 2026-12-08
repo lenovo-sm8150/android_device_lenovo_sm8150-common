@@ -44,9 +44,14 @@ public final class UtouchPrefs {
         return getSharedPreferences(context).getBoolean(key, true);
     }
 
-    public static void updateServiceState(Context context) {
+    /**
+     * Starts or stops the gesture service for the given state. The state is passed in rather than
+     * read here because a preference change listener runs before the switch persists its new
+     * value: reading {@link #isEnabled} from one still returns the state being switched away from.
+     */
+    public static void updateServiceState(Context context, boolean enabled) {
         final Intent intent = new Intent(context, UtouchService.class);
-        if (isEnabled(context)) {
+        if (enabled) {
             context.startService(intent);
         } else {
             context.stopService(intent);
