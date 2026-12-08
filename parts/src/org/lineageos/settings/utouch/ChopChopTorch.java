@@ -157,7 +157,6 @@ class ChopChopTorch implements SensorEventListener {
 
     private void toggleTorch() {
         Log.d(TAG, "Chop chop detected");
-        mSensorHelper.vibrate();
 
         if (!ensureRearCamera()) {
             return;
@@ -174,6 +173,10 @@ class ChopChopTorch implements SensorEventListener {
                 return;
             }
             Log.w(TAG, "Failed to toggle the flashlight", e);
+            return;
         }
+
+        /* Only once the torch changed: a chop nothing acted on is not worth confirming. */
+        mSensorHelper.vibrate();
     }
 }

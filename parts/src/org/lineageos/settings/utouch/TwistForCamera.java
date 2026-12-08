@@ -89,7 +89,6 @@ class TwistForCamera implements SensorEventListener {
 
     private void launchCamera() {
         Log.d(TAG, "Twist detected");
-        mSensorHelper.vibrate();
 
         final Intent intent = new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
@@ -97,6 +96,10 @@ class TwistForCamera implements SensorEventListener {
             mContext.startActivity(intent);
         } catch (ActivityNotFoundException e) {
             Log.w(TAG, "No camera app available", e);
+            return;
         }
+
+        /* Only once something took the intent, so the buzz never confirms a no-op. */
+        mSensorHelper.vibrate();
     }
 }
