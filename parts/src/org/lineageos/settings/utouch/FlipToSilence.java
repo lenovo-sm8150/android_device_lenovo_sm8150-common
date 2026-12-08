@@ -127,6 +127,7 @@ class FlipToSilence extends TelephonyCallback
                 && setRingerMode(AudioManager.RINGER_MODE_SILENT)) {
             mSavedRingerMode = ringerMode;
             mSilenced = true;
+            mSensorHelper.vibrate();
             Log.d(TAG, "Device is face down, silencing the call");
         }
     }

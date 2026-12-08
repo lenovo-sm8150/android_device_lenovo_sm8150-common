@@ -89,6 +89,7 @@ class TwistForCamera implements SensorEventListener {
 
     private void launchCamera() {
         Log.d(TAG, "Twist detected");
+        mSensorHelper.vibrate();
 
         final Intent intent = new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);

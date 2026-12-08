@@ -20,8 +20,14 @@ import android.content.Context;
 import android.hardware.Sensor;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.util.Log;
 
+/**
+ * Shared plumbing for the gesture backends: sensor lookups and listener registration, plus the
+ * short confirmation buzz every gesture gives.
+ */
 class SensorHelper {
 
     private static final String TAG = "UtouchSensorHelper";
@@ -33,9 +39,19 @@ class SensorHelper {
     private static final int SAMPLING_PERIOD_US = 20_000;
 
     private final SensorManager mSensorManager;
+    private final Vibrator mVibrator;
 
     SensorHelper(Context context) {
         mSensorManager = context.getSystemService(SensorManager.class);
+        mVibrator = context.getSystemService(Vibrator.class);
+    }
+
+    /* Short click acknowledging a gesture, so it is felt even with the screen off. */
+    void vibrate() {
+        if (mVibrator == null || !mVibrator.hasVibrator()) {
+            return;
+        }
+        mVibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK));
     }
 
     Sensor getSensor(int type) {

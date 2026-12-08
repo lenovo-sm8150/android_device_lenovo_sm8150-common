@@ -143,6 +143,7 @@ class ChopChopTorch implements SensorEventListener {
 
     private void toggleTorch() {
         Log.d(TAG, "Chop chop detected");
+        mSensorHelper.vibrate();
 
         try {
             mCameraManager.setTorchMode(mRearCameraId, !mTorchEnabled);
