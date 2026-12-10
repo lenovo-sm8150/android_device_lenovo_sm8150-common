@@ -28,7 +28,6 @@
 #define PARAM_NIT_NONE 0
 
 #define HBM_PATH "/sys/devices/platform/soc/soc:qcom,dsi-display-primary/hbm"
-#define FOD_HBM_EN_PATH "/sys/devices/platform/soc/soc:qcom,dsi-display-primary/fod_hbm_en"
 #define HBM_ON 1
 #define HBM_OFF 0
 
@@ -506,17 +505,14 @@ Return<bool> BiometricsFingerprint::isUdfps(uint32_t /* sensorId */) {
 
 Return<void> BiometricsFingerprint::onFingerDown(uint32_t /* x */, uint32_t /* y */,
                                                  float /* minor */, float /* major */) {
-    // hbm enables the FOD dim layer and fod_hbm_en switches the panel into local HBM
-    // without waiting for a dim layer.
+    // hbm enables the FOD dim layer; do not also write fod_hbm_en, because it
+    // switches the whole panel to full brightness at once and makes the screen flash.
     set(HBM_PATH, HBM_ON);
-    set(FOD_HBM_EN_PATH, HBM_ON);
     return Void();
 }
 
 Return<void> BiometricsFingerprint::onFingerUp() {
-    // Drop the dim layer first, then the direct HBM switch.
     set(HBM_PATH, HBM_OFF);
-    set(FOD_HBM_EN_PATH, HBM_OFF);
     return Void();
 }
 
