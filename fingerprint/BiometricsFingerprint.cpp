@@ -93,6 +93,11 @@ BiometricsFingerprint* BiometricsFingerprint::sInstance = nullptr;
 
 BiometricsFingerprint::BiometricsFingerprint() : mClientCallback(nullptr), mDevice(nullptr) {
     sInstance = this;  // keep track of the most recent instance
+
+    // A crash between onFingerDown and onFingerUp leaves the FOD dim layer on and
+    // the screen bright, so clear it before anything else can block or take a touch.
+    set(HBM_PATH, HBM_OFF);
+
     mDevice = openHal();
     if (!mDevice) {
         ALOGE("Can't open HAL module");
