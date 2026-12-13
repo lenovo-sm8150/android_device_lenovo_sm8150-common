@@ -244,6 +244,12 @@ FingerprintAcquiredInfo BiometricsFingerprint::VendorAcquiredFilter(int32_t info
 Return<uint64_t> BiometricsFingerprint::setNotify(
         const sp<IBiometricsFingerprintClientCallback>& clientCallback) {
     std::lock_guard<std::mutex> lock(mClientCallbackMutex);
+    if (mClientCallback != clientCallback) {
+        // Only the client reports finger-up, so a new client cannot end a touch
+        // that the old one started. Clear the FOD dim layer here instead of
+        // waiting for a finger-up that will never come.
+        set(HBM_PATH, HBM_OFF);
+    }
     mClientCallback = clientCallback;
     // This is here because HAL 2.1 doesn't have a way to propagate a
     // unique token for its driver. Subsequent versions should send a unique
@@ -276,6 +282,9 @@ Return<uint64_t> BiometricsFingerprint::getAuthenticatorId() {
 }
 
 Return<RequestStatus> BiometricsFingerprint::cancel() {
+    // A cancel ends the touch without a finger-up in some vendor paths, so clear
+    // the FOD dim layer here as well.
+    set(HBM_PATH, HBM_OFF);
     std::lock_guard<std::mutex> lock(mDeviceMutex);
     return ErrorFilter(mDevice->cancel(mDevice));
 }
@@ -415,6 +424,9 @@ void BiometricsFingerprint::notify(const fingerprint_msg_t* msg) {
             int32_t vendorCode = 0;
             FingerprintError result = VendorErrorFilter(msg->data.error, &vendorCode);
             ALOGD("onError(%d)", result);
+            // An error can end the touch without a finger-up, so clear the FOD dim
+            // layer here as well.
+            set(HBM_PATH, HBM_OFF);
             if (!thisPtr->mClientCallback->onError(devId, result, vendorCode).isOk()) {
                 ALOGE("failed to invoke fingerprint onError callback");
             }
