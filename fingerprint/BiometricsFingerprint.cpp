@@ -41,10 +41,10 @@ static std::mutex gHbmWriteMutex;
 static uint32_t gHbmRequest;
 
 static int set(const char* path, int value) {
-    const char text = static_cast<char>('0' + value);
+    const char text = value ? '1' : '0';
     int fd = open(path, O_WRONLY | O_CLOEXEC);
     if (fd < 0) {
-        int err = errno != 0 ? errno : EIO;
+        int err = errno;
         ALOGE("Failed to open %s: %s", path, strerror(err));
         return -err;
     }
@@ -53,14 +53,16 @@ static int set(const char* path, int value) {
     do {
         written = write(fd, &text, sizeof(text));
     } while (written < 0 && errno == EINTR);
-    close(fd);
 
     int err = 0;
     if (written != sizeof(text)) {
-        err = (written < 0 && errno != 0) ? errno : EIO;
+        err = written < 0 ? errno : EIO;
         if (err != EAGAIN) {
             ALOGE("Failed to write '%c' to %s: %s", text, path, strerror(err));
         }
+    }
+    close(fd);
+    if (err) {
         return -err;
     }
 
