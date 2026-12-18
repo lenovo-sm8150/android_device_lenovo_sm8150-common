@@ -11,6 +11,7 @@
 
 #include <android-base/strings.h>
 #include <cutils/properties.h>
+#include <fcntl.h>
 #include <hardware/hardware.h>
 #include <hardware/hw_auth_token.h>
 #include <inttypes.h>
@@ -19,7 +20,7 @@
 
 #include <cerrno>
 #include <cstring>
-#include <fstream>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -35,25 +36,44 @@
 
 namespace {
 
-template <typename T>
-static void set(const std::string& path, const T& value) {
-    errno = 0;
-    std::ofstream file(path);
-    if (!file.is_open()) {
-        ALOGE("Failed to open %s: %s", path.c_str(), strerror(errno != 0 ? errno : EIO));
-        return;
+// Serialises HBM writes so a pending retry cannot turn HBM on after a clear.
+static std::mutex gHbmWriteMutex;
+static uint32_t gHbmRequest;
+
+static int set(const char* path, int value) {
+    const char text = static_cast<char>('0' + value);
+    int fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        int err = errno != 0 ? errno : EIO;
+        ALOGE("Failed to open %s: %s", path, strerror(err));
+        return -err;
     }
 
-    errno = 0;
-    file << value;
-    file.flush();
-    if (file.fail()) {
-        ALOGE("Failed to write '%s' to %s: %s", std::to_string(value).c_str(), path.c_str(),
-              strerror(errno != 0 ? errno : EIO));
-        return;
+    ssize_t written;
+    do {
+        written = write(fd, &text, sizeof(text));
+    } while (written < 0 && errno == EINTR);
+    close(fd);
+
+    int err = 0;
+    if (written != sizeof(text)) {
+        err = (written < 0 && errno != 0) ? errno : EIO;
+        if (err != EAGAIN) {
+            ALOGE("Failed to write '%c' to %s: %s", text, path, strerror(err));
+        }
+        return -err;
     }
 
-    ALOGV("Wrote '%s' to %s", std::to_string(value).c_str(), path.c_str());
+    ALOGV("Wrote '%c' to %s", text, path);
+    return 0;
+}
+
+static void clearHbm() {
+    std::lock_guard<std::mutex> lock(gHbmWriteMutex);
+    gHbmRequest++;
+    if (set(HBM_PATH, HBM_OFF) != 0) {
+        set(HBM_PATH, HBM_OFF);
+    }
 }
 
 static bool readBool(int fd) {
@@ -96,7 +116,7 @@ BiometricsFingerprint::BiometricsFingerprint() : mClientCallback(nullptr), mDevi
 
     // A crash between onFingerDown and onFingerUp leaves the FOD dim layer on and
     // the screen bright, so clear it before anything else can block or take a touch.
-    set(HBM_PATH, HBM_OFF);
+    clearHbm();
 
     mDevice = openHal();
     if (!mDevice) {
@@ -248,7 +268,7 @@ Return<uint64_t> BiometricsFingerprint::setNotify(
         // Only the client reports finger-up, so a new client cannot end a touch
         // that the old one started. Clear the FOD dim layer here instead of
         // waiting for a finger-up that will never come.
-        set(HBM_PATH, HBM_OFF);
+        clearHbm();
     }
     mClientCallback = clientCallback;
     // This is here because HAL 2.1 doesn't have a way to propagate a
@@ -284,7 +304,7 @@ Return<uint64_t> BiometricsFingerprint::getAuthenticatorId() {
 Return<RequestStatus> BiometricsFingerprint::cancel() {
     // A cancel ends the touch without a finger-up in some vendor paths, so clear
     // the FOD dim layer here as well.
-    set(HBM_PATH, HBM_OFF);
+    clearHbm();
     std::lock_guard<std::mutex> lock(mDeviceMutex);
     return ErrorFilter(mDevice->cancel(mDevice));
 }
@@ -426,7 +446,7 @@ void BiometricsFingerprint::notify(const fingerprint_msg_t* msg) {
             ALOGD("onError(%d)", result);
             // An error can end the touch without a finger-up, so clear the FOD dim
             // layer here as well.
-            set(HBM_PATH, HBM_OFF);
+            clearHbm();
             if (!thisPtr->mClientCallback->onError(devId, result, vendorCode).isOk()) {
                 ALOGE("failed to invoke fingerprint onError callback");
             }
@@ -524,12 +544,38 @@ Return<void> BiometricsFingerprint::onFingerDown(uint32_t /* x */, uint32_t /* y
                                                  float /* minor */, float /* major */) {
     // hbm enables the FOD dim layer; do not also write fod_hbm_en, because it
     // switches the whole panel to full brightness at once and makes the screen flash.
-    set(HBM_PATH, HBM_ON);
+    uint32_t request;
+    int rc;
+    {
+        std::lock_guard<std::mutex> lock(gHbmWriteMutex);
+        request = ++gHbmRequest;
+        rc = set(HBM_PATH, HBM_ON);
+    }
+
+    if (rc == -EAGAIN) {
+        // The panel is off and not enabling yet, so the request was refused.
+        // Wake may still reach the panel shortly after this callback; retry off
+        // the callback thread until the panel accepts it or the touch ends.
+        std::thread([request]() {
+            for (int attempt = 0; attempt < 50; ++attempt) {
+                usleep(10 * 1000);
+                std::lock_guard<std::mutex> lock(gHbmWriteMutex);
+                if (gHbmRequest != request) {
+                    return;
+                }
+                int rc = set(HBM_PATH, HBM_ON);
+                if (rc != -EAGAIN) {
+                    return;
+                }
+            }
+            ALOGW("FOD HBM on still rejected while panel is off");
+        }).detach();
+    }
     return Void();
 }
 
 Return<void> BiometricsFingerprint::onFingerUp() {
-    set(HBM_PATH, HBM_OFF);
+    clearHbm();
     return Void();
 }
 

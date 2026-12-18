@@ -3,14 +3,13 @@ service vendor.fps_hal /vendor/bin/hw/android.hardware.biometrics.fingerprint@2.
     user system
     group system input uhid
 
-# The display driver creates these attributes as root:root, so the HAL (user system)
-# cannot read or write them without an explicit chown. fod_ui is the FOD press
-# notifier. hbm is the only HBM node the HAL writes: it makes SDE add the FOD dim
-# layer and send the panel HBM commands in the same commit. fod_hbm_en is still
-# chowned so it can be written by hand while testing, but the HAL no longer touches
-# it, because on its own it raised the whole panel to full brightness and flashed.
-# Chown on post-fs-data so the display driver has probed first.
+# The display driver creates these attributes as root:root, so give the HAL (user
+# system) ownership of the nodes it uses on post-fs-data, after the driver probes.
+# fod_ui is the FOD press notifier. hbm is the only HBM node the HAL writes: it makes
+# SDE add the FOD dim layer and send the panel HBM commands in the same commit.
+# fod_hbm_en is legacy and root-only: on its own it raised the panel to full
+# brightness and flashed.
 on post-fs-data
     chown system system /sys/devices/platform/soc/soc:qcom,dsi-display-primary/fod_ui
     chown system system /sys/devices/platform/soc/soc:qcom,dsi-display-primary/hbm
-    chown system system /sys/devices/platform/soc/soc:qcom,dsi-display-primary/fod_hbm_en
+    chmod 0600 /sys/devices/platform/soc/soc:qcom,dsi-display-primary/fod_hbm_en
